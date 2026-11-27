@@ -1,10 +1,10 @@
-
 import { useState } from "react";
 import { analyzeSareeImage } from "./analysis";
 import { reviewSaree } from "./reviewer";
 
+// FIXED: Use the deployed backend instead of localhost
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:3001";
+  "https://zovance-saree-intelligence-studio.onrender.com";
 
 const standardPhotoshootPrompt = `Create a premium, photorealistic e-commerce fashion photoshoot of an Indian woman wearing the saree represented by the FOUR uploaded reference images.
 
@@ -85,7 +85,9 @@ async function validateImage(file) {
     if (width < 250 || height < 200) {
       errors.push("Image is too small to inspect reliably");
     } else if (width < 800 || height < 600) {
-      warnings.push("Higher resolution is recommended for final generation");
+      warnings.push(
+        "Higher resolution is recommended for final generation"
+      );
     }
 
     const canvas = document.createElement("canvas");
@@ -94,7 +96,10 @@ async function validateImage(file) {
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
 
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const ctx = canvas.getContext("2d", {
+      willReadFrequently: true,
+    });
+
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
 
     const pixels = ctx.getImageData(
@@ -187,19 +192,35 @@ async function validateImage(file) {
 
     if (sharpness < 1.5) errors.push("Image is extremely blurry");
     if (brightness < 15) errors.push("Image is too dark to inspect");
-    if (brightness > 235) errors.push("Image is severely overexposed");
+    if (brightness > 235)
+      errors.push("Image is severely overexposed");
+
     if (width < 250 || height < 200)
       errors.push("Image dimensions are insufficient");
 
     if (sharpness < 4)
-      warnings.push("Some fine fabric details may be difficult to inspect");
+      warnings.push(
+        "Some fine fabric details may be difficult to inspect"
+      );
+
     if (brightness < 35)
-      warnings.push("Dark lighting detected; details may be less visible");
+      warnings.push(
+        "Dark lighting detected; details may be less visible"
+      );
+
     if (brightness > 210)
-      warnings.push("Bright lighting may hide some fine details");
-    if (contrast < 15) warnings.push("Low contrast detected");
+      warnings.push(
+        "Bright lighting may hide some fine details"
+      );
+
+    if (contrast < 15)
+      warnings.push("Low contrast detected");
+
     if (width < 800 || height < 600)
-      warnings.push("Use a higher resolution image for final generation");
+      warnings.push(
+        "Use a higher resolution image for final generation"
+      );
+
     if (file.size < 30 * 1024)
       warnings.push("File size is unusually small");
 
@@ -241,7 +262,8 @@ export default function App() {
   const [reviewed, setReviewed] = useState({});
   const [reviewResult, setReviewResult] = useState(null);
   const [generatedImage, setGeneratedImage] = useState(null);
-  const [generatedImageError, setGeneratedImageError] = useState(false);
+  const [generatedImageError, setGeneratedImageError] =
+    useState(false);
   const [generationMessage, setGenerationMessage] = useState("");
   const [generating, setGenerating] = useState(false);
 
@@ -266,13 +288,19 @@ export default function App() {
       console.error("Analysis error:", error);
     }
 
-    setUploads((prev) => ({
-      ...prev,
-      [part]: {
-        file,
-        preview: URL.createObjectURL(file),
-      },
-    }));
+    setUploads((prev) => {
+      if (prev[part]?.preview) {
+        URL.revokeObjectURL(prev[part].preview);
+      }
+
+      return {
+        ...prev,
+        [part]: {
+          file,
+          preview: URL.createObjectURL(file),
+        },
+      };
+    });
 
     setResults((prev) => ({ ...prev, [part]: validation }));
     setAnalyses((prev) => ({ ...prev, [part]: analysis }));
@@ -285,7 +313,10 @@ export default function App() {
     setReviewResult(null);
 
     setUploads((prev) => {
-      if (prev[part]?.preview) URL.revokeObjectURL(prev[part].preview);
+      if (prev[part]?.preview) {
+        URL.revokeObjectURL(prev[part].preview);
+      }
+
       const updated = { ...prev };
       delete updated[part];
       return updated;
@@ -311,7 +342,10 @@ export default function App() {
   }
 
   const uploadedCount = Object.keys(uploads).length;
-  const passedCount = Object.values(results).filter((r) => r?.passed).length;
+  const passedCount = Object.values(results).filter(
+    (r) => r?.passed
+  ).length;
+
   const allUploaded = uploadedCount === 4;
   const allPassed = allUploaded && passedCount === 4;
 
@@ -323,7 +357,9 @@ export default function App() {
 
   async function startPhotoshoot() {
     if (!reviewResult || reviewResult.status !== "APPROVED") {
-      setGenerationMessage("Complete and pass the final review before generating.");
+      setGenerationMessage(
+        "Complete and pass the final review before generating."
+      );
       return;
     }
 
@@ -333,9 +369,11 @@ export default function App() {
     }
 
     setGenerating(true);
+
     setGenerationMessage(
       "Sending your four references to the AI photoshoot engine. This may take a few minutes..."
     );
+
     setGeneratedImage(null);
     setGeneratedImageError(false);
 
@@ -357,7 +395,9 @@ export default function App() {
 
       formData.append("prompt", promptWithSpecification);
 
-      // Use deployed backend URL from Render environment variable.
+      // FIXED API: Always connects to the deployed Render backend.
+      console.log("Connecting to backend:", API_BASE_URL);
+
       const response = await fetch(`${API_BASE_URL}/api/generate`, {
         method: "POST",
         body: formData,
@@ -388,7 +428,10 @@ export default function App() {
       );
     } catch (error) {
       console.error("Photoshoot generation failed:", error);
-      setGenerationMessage(error.message || "Generation failed. Please try again.");
+
+      setGenerationMessage(
+        error.message || "Generation failed. Please try again."
+      );
     } finally {
       setGenerating(false);
     }
@@ -396,11 +439,13 @@ export default function App() {
 
   function handleGeneratedImageUpload(file) {
     if (!file || !file.type.startsWith("image/")) return;
+
     setGeneratedImage({
       src: URL.createObjectURL(file),
       name: file.name,
       isDefault: false,
     });
+
     setGeneratedImageError(false);
   }
 
@@ -413,14 +458,20 @@ export default function App() {
     if (!reviewResult) return;
 
     const content = JSON.stringify(reviewResult, null, 2);
-    const blob = new Blob([content], { type: "application/json" });
+    const blob = new Blob([content], {
+      type: "application/json",
+    });
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
     link.download = "saree-reference-review.json";
+
     document.body.appendChild(link);
     link.click();
     link.remove();
+
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -442,13 +493,14 @@ export default function App() {
             <h1 className="text-xl font-semibold tracking-tight">
               Saree Intelligence Studio
             </h1>
+
             <p className="mt-1 text-xs tracking-widest text-[#88796b]">
               REFERENCE VALIDATION · IMAGE ANALYSIS
             </p>
           </div>
 
           <span className="rounded-full border border-[#dfd3c5] px-3 py-1 text-xs">
-            LOCAL ENGINE
+            CLOUD ENGINE
           </span>
         </div>
       </header>
@@ -473,22 +525,30 @@ export default function App() {
         <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-4">
           <div className="rounded-2xl border border-[#e5ddd2] bg-white p-5">
             <p className="text-xs text-[#897b6d]">UPLOADED</p>
-            <p className="mt-2 text-3xl font-semibold">{uploadedCount} / 4</p>
+            <p className="mt-2 text-3xl font-semibold">
+              {uploadedCount} / 4
+            </p>
           </div>
 
           <div className="rounded-2xl border border-[#e5ddd2] bg-white p-5">
             <p className="text-xs text-[#897b6d]">VALIDATED</p>
-            <p className="mt-2 text-3xl font-semibold">{passedCount} / 4</p>
+            <p className="mt-2 text-3xl font-semibold">
+              {passedCount} / 4
+            </p>
           </div>
 
           <div className="rounded-2xl border border-[#e5ddd2] bg-white p-5">
             <p className="text-xs text-[#897b6d]">ANALYZED</p>
-            <p className="mt-2 text-3xl font-semibold">{analyzedCount} / 4</p>
+            <p className="mt-2 text-3xl font-semibold">
+              {analyzedCount} / 4
+            </p>
           </div>
 
           <div className="rounded-2xl border border-[#e5ddd2] bg-white p-5">
             <p className="text-xs text-[#897b6d]">REVIEWED</p>
-            <p className="mt-2 text-3xl font-semibold">{reviewedCount} / 4</p>
+            <p className="mt-2 text-3xl font-semibold">
+              {reviewedCount} / 4
+            </p>
           </div>
         </div>
 
@@ -508,9 +568,12 @@ export default function App() {
                 <div className="flex items-center justify-between border-b border-[#eee7df] p-5">
                   <div className="flex items-center gap-3">
                     <span className="text-2xl">{part.icon}</span>
+
                     <div>
                       <h3 className="font-semibold">{part.name}</h3>
-                      <p className="text-xs text-[#897b6d]">{part.desc}</p>
+                      <p className="text-xs text-[#897b6d]">
+                        {part.desc}
+                      </p>
                     </div>
                   </div>
 
@@ -547,9 +610,11 @@ export default function App() {
                       }`}
                     >
                       <span className="text-4xl">↑</span>
+
                       <p className="mt-3 font-medium">
                         Drop image here or browse
                       </p>
+
                       <p className="mt-2 text-xs text-[#897b6d]">
                         JPG · PNG · WEBP · Max 15 MB
                       </p>
@@ -574,7 +639,10 @@ export default function App() {
                       </div>
 
                       <div className="mt-3 flex items-center justify-between text-xs text-[#897b6d]">
-                        <span className="truncate pr-2">{upload.file.name}</span>
+                        <span className="truncate pr-2">
+                          {upload.file.name}
+                        </span>
+
                         <span>{formatSize(upload.file.size)}</span>
                       </div>
 
@@ -599,6 +667,7 @@ export default function App() {
                         <span className="text-sm font-medium">
                           Image quality score
                         </span>
+
                         <span className="text-xl font-semibold">
                           {result.score}%
                         </span>
@@ -607,14 +676,18 @@ export default function App() {
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e6ddd3]">
                         <div
                           className={`h-full rounded-full ${
-                            result.passed ? "bg-green-600" : "bg-red-500"
+                            result.passed
+                              ? "bg-green-600"
+                              : "bg-red-500"
                           }`}
                           style={{ width: `${result.score}%` }}
                         />
                       </div>
 
                       <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-[#786b60]">
-                        <p>Resolution: {result.width} × {result.height}</p>
+                        <p>
+                          Resolution: {result.width} × {result.height}
+                        </p>
                         <p>Brightness: {result.brightness}/255</p>
                         <p>Sharpness: {result.sharpness}</p>
                         <p>Contrast: {result.contrast}</p>
@@ -623,6 +696,7 @@ export default function App() {
                       {result.errors?.length > 0 && (
                         <div className="mt-3 text-xs text-red-700">
                           <p className="font-semibold">Critical issues</p>
+
                           {result.errors.map((error, i) => (
                             <p key={i}>• {error}</p>
                           ))}
@@ -631,7 +705,10 @@ export default function App() {
 
                       {result.warnings?.length > 0 && (
                         <div className="mt-3 text-xs text-amber-700">
-                          <p className="font-semibold">Recommendations</p>
+                          <p className="font-semibold">
+                            Recommendations
+                          </p>
+
                           {result.warnings.map((warning, i) => (
                             <p key={i}>• {warning}</p>
                           ))}
@@ -649,7 +726,10 @@ export default function App() {
                   {analysis && (
                     <div className="mt-4 rounded-xl border border-[#e5ddd2] bg-white p-4">
                       <div className="flex items-center justify-between">
-                        <h4 className="font-semibold">Analysis Report</h4>
+                        <h4 className="font-semibold">
+                          Analysis Report
+                        </h4>
+
                         <span className="rounded-full bg-[#eee7df] px-2 py-1 text-xs">
                           Local CV
                         </span>
@@ -667,11 +747,13 @@ export default function App() {
                       </div>
 
                       <div className="mt-4 space-y-2 text-sm">
-                        {analysis.observations.map((observation, i) => (
-                          <p key={i} className="text-[#62564c]">
-                            • {observation}
-                          </p>
-                        ))}
+                        {analysis.observations.map(
+                          (observation, i) => (
+                            <p key={i} className="text-[#62564c]">
+                              • {observation}
+                            </p>
+                          )
+                        )}
                       </div>
 
                       <div className="mt-4 rounded-lg bg-[#faf7f3] p-3 text-xs text-[#897b6d]">
@@ -692,9 +774,10 @@ export default function App() {
                           }
                           className="mt-1 accent-[#8e6e55]"
                         />
+
                         <span>
-                          I have reviewed this report and confirm it is ready
-                          for the next stage.
+                          I have reviewed this report and confirm it is
+                          ready for the next stage.
                         </span>
                       </label>
                     </div>
@@ -744,7 +827,9 @@ export default function App() {
                 : "cursor-not-allowed bg-[#e8ddd0] text-[#9b8b7b]"
             }`}
           >
-            {reviewResult ? "Run Final Review Again" : "Run Final Review"}
+            {reviewResult
+              ? "Run Final Review Again"
+              : "Run Final Review"}
           </button>
 
           {!allReviewed && (
@@ -762,11 +847,14 @@ export default function App() {
                 <p className="text-xs font-semibold tracking-[0.2em] text-[#9b7960]">
                   STEP 04 / FINAL REVIEW
                 </p>
+
                 <h3 className="mt-2 text-xl font-semibold">
                   Reviewer Agent Report
                 </h3>
+
                 <p className="mt-1 text-xs text-[#897b6d]">
-                  Completed: {new Date(reviewResult.timestamp).toLocaleString()}
+                  Completed:{" "}
+                  {new Date(reviewResult.timestamp).toLocaleString()}
                 </p>
               </div>
 
@@ -783,10 +871,22 @@ export default function App() {
 
             <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
               {[
-                ["References", reviewResult.summary.referencesProvided + " / 4"],
-                ["Validated", reviewResult.summary.referencesValidated + " / 4"],
-                ["Analysed", reviewResult.summary.reportsGenerated + " / 4"],
-                ["Human confirmed", reviewResult.summary.humanConfirmed + " / 4"],
+                [
+                  "References",
+                  reviewResult.summary.referencesProvided + " / 4",
+                ],
+                [
+                  "Validated",
+                  reviewResult.summary.referencesValidated + " / 4",
+                ],
+                [
+                  "Analysed",
+                  reviewResult.summary.reportsGenerated + " / 4",
+                ],
+                [
+                  "Human confirmed",
+                  reviewResult.summary.humanConfirmed + " / 4",
+                ],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-xl bg-[#f8f5f1] p-4">
                   <p className="text-xs text-[#897b6d]">{label}</p>
@@ -814,8 +914,11 @@ export default function App() {
             {reviewResult.missing.length > 0 && (
               <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">
                 <h4 className="font-semibold">Missing information</h4>
+
                 {reviewResult.missing.map((item, index) => (
-                  <p key={index} className="mt-1">• {item}</p>
+                  <p key={index} className="mt-1">
+                    • {item}
+                  </p>
                 ))}
               </div>
             )}
@@ -823,6 +926,7 @@ export default function App() {
             {reviewResult.findings.length > 0 ? (
               <div className="mt-5 rounded-xl bg-[#faf7f3] p-4">
                 <h4 className="font-semibold">Reviewer findings</h4>
+
                 <div className="mt-2 space-y-2 text-sm">
                   {reviewResult.findings.map((item, index) => (
                     <div key={index} className="flex gap-2">
@@ -837,6 +941,7 @@ export default function App() {
                       >
                         {item.severity.toUpperCase()}
                       </span>
+
                       <p>{item.message}</p>
                     </div>
                   ))}
@@ -849,10 +954,13 @@ export default function App() {
             )}
 
             <div className="mt-5">
-              <h4 className="font-semibold">Structured Saree Specification</h4>
+              <h4 className="font-semibold">
+                Structured Saree Specification
+              </h4>
+
               <p className="mt-1 text-xs text-[#897b6d]">
-                Pixel-derived properties and reference metadata for each
-                uploaded component.
+                Pixel-derived properties and reference metadata for
+                each uploaded component.
               </p>
 
               <div className="mt-3 space-y-3">
@@ -881,10 +989,17 @@ export default function App() {
                         <p>Brightness: {spec.brightness}/255</p>
                         <p>Texture score: {spec.textureScore}</p>
                         <p>Texture: {spec.textureDescription}</p>
-                        <p>Gold-like pixels: {spec.goldLikeColorPercentage}%</p>
-                        <p>Colour variation: {spec.colorfulPixelPercentage}%</p>
                         <p>
-                          Human confirmed: {spec.humanConfirmed ? "Yes" : "No"}
+                          Gold-like pixels:{" "}
+                          {spec.goldLikeColorPercentage}%
+                        </p>
+                        <p>
+                          Colour variation:{" "}
+                          {spec.colorfulPixelPercentage}%
+                        </p>
+                        <p>
+                          Human confirmed:{" "}
+                          {spec.humanConfirmed ? "Yes" : "No"}
                         </p>
                       </div>
                     </div>
@@ -895,6 +1010,7 @@ export default function App() {
 
             <div className="mt-5 rounded-xl border border-[#e5ddd2] bg-[#faf7f3] p-4">
               <h4 className="font-semibold">System limitations</h4>
+
               <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#786b60]">
                 {reviewResult.limitations.map((item, index) => (
                   <li key={index}>{item}</li>
@@ -908,12 +1024,14 @@ export default function App() {
           <p className="text-xs font-semibold tracking-[0.2em] text-[#9b7960]">
             STEP 05 / PHOTOSHOOT GENERATION
           </p>
+
           <h3 className="mt-2 text-xl font-semibold">
             Create your photoshoot
           </h3>
+
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#786b60]">
-            The approved references and standardized photoshoot instructions
-            are sent securely to our AI generation service.
+            The approved references and standardized photoshoot
+            instructions are sent securely to our AI generation service.
           </p>
 
           <button
@@ -936,7 +1054,8 @@ export default function App() {
               : "✨ Generate Photoshoot"}
           </button>
 
-          {!reviewResult || reviewResult.status !== "APPROVED" ? (
+          {!reviewResult ||
+          reviewResult.status !== "APPROVED" ? (
             <p className="mt-3 text-xs leading-5 text-[#786b60]">
               Run and pass the final review to enable AI generation.
             </p>
@@ -949,12 +1068,14 @@ export default function App() {
               <p className="text-xs font-semibold tracking-[0.2em] text-[#9b7960]">
                 STEP 06 / GENERATION OUTPUT
               </p>
+
               <h3 className="mt-2 text-xl font-semibold">
                 AI Photoshoot Result
               </h3>
+
               <p className="mt-2 max-w-2xl text-sm leading-6 text-[#786b60]">
-                Your generated photoshoot appears here automatically. No
-                external generator or manual upload is required.
+                Your generated photoshoot appears here automatically.
+                No external generator or manual upload is required.
               </p>
             </div>
 
@@ -971,7 +1092,11 @@ export default function App() {
             {generating ? (
               <div className="flex min-h-80 flex-col items-center justify-center p-8 text-center">
                 <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#dfd3c5] border-t-[#8e6e55]" />
-                <p className="mt-5 font-medium">Creating your photoshoot</p>
+
+                <p className="mt-5 font-medium">
+                  Creating your photoshoot
+                </p>
+
                 <p className="mt-2 max-w-md text-sm text-[#786b60]">
                   The AI is combining your four saree references into a
                   realistic catalogue image. Please keep this page open.
@@ -986,9 +1111,11 @@ export default function App() {
             ) : (
               <div className="flex min-h-64 flex-col items-center justify-center p-8 text-center">
                 <span className="text-4xl">✨</span>
+
                 <p className="mt-3 font-medium">
                   Your photoshoot will appear here
                 </p>
+
                 <p className="mt-2 max-w-xl text-sm text-[#786b60]">
                   Upload, validate, analyze and approve all four saree
                   references, then click Generate Photoshoot.
@@ -1016,9 +1143,11 @@ export default function App() {
               <button
                 onClick={() => {
                   const link = document.createElement("a");
+
                   link.href = generatedImage.src;
                   link.download =
                     generatedImage.name || "saree-photoshoot.png";
+
                   document.body.appendChild(link);
                   link.click();
                   link.remove();
@@ -1027,6 +1156,7 @@ export default function App() {
               >
                 Download Photoshoot Image
               </button>
+
               <span className="text-xs text-[#897b6d]">
                 Generated image · ready to save
               </span>
@@ -1035,8 +1165,8 @@ export default function App() {
         </section>
 
         <footer className="mt-10 border-t border-[#e5ddd2] pt-5 text-xs text-[#97887a]">
-          Saree Intelligence Studio · Reference Validation · AI Photoshoot
-          Generation
+          Saree Intelligence Studio · Reference Validation · AI
+          Photoshoot Generation
         </footer>
       </main>
     </div>
